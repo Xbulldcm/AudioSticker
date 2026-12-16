@@ -25,6 +25,8 @@ Para actualizar: reemplaza los archivos y pulsa ↻ en la tarjeta de la extensi�
 4. En **Diseño** ajustas cómo se ve, con vista previa al momento:
    - **Encuadre** completo o llenando el cuadrado, **zoom**, y arrastrar la vista previa para mover la imagen.
    - **Quitar color de fondo:** vuelve transparente un color (por ejemplo un fondo blanco o verde). Pulsa *Elegir color* y toca ese color en la vista previa; ajusta la tolerancia.
+   - **Forma:** cuadrado, esquinas redondeadas (con deslizador de redondeo), círculo, corazón, estrella o globo de diálogo. Lo que queda afuera de la forma se vuelve transparente.
+   - **Borde:** *alrededor de la forma* (un marco que la sigue) o *siguiendo la figura* (el contorno clásico de sticker, ideal junto con *Quitar fondo*), con color y grosor.
    - **Texto** arriba y abajo, estilo meme, con color y tamaño.
 5. En **Formato**: fluidez (fps), animación *Una vez* o *En bucle*, **normalizar volumen** (activado por defecto), volumen extra, emoji, paquete y autor. Pulsa **Crear sticker**.
 6. En la **vista previa** pulsa *Reproducir con sonido* para verlo y oírlo juntos. Luego **Enviar al chat abierto**, **Enviármelo a mí** o **Descargar**.
@@ -68,7 +70,7 @@ Partes del código:
 |---|---|
 | `src/core/audio.js` | Decodifica el audio, recorta con fundido de 8 ms, normaliza el volumen (−16 dBFS, pico −1 dBFS), lo pasa a mono 48 kHz y lo codifica a Opus con `AudioEncoder`. |
 | `src/core/ogg.js` | Empaqueta los paquetes Opus en Ogg (OpusHead, OpusTags, páginas con CRC). |
-| `src/core/look.js` | Encuadre (zoom y posición), quitar un color de fondo y texto encima. |
+| `src/core/look.js` | Encuadre (zoom y posición), quitar un color de fondo, forma (máscara), borde o contorno y texto encima. |
 | `src/core/frames.js` | Abre la fuente (video, GIF/WebP/APNG con `ImageDecoder`, imagen fija) y captura los cuadros del tramo. |
 | `src/core/webp.js` | Arma el WebP animado (VP8X, ANIM, ANMF, EXIF) a partir de los cuadros que codifica el canvas. |
 | `src/core/build.js` | Une todo y busca la mejor combinación de resolución, calidad y fps que quepa en 1 MB. Fusiona cuadros repetidos. |

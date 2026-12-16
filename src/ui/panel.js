@@ -60,6 +60,10 @@
     background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0/14px 14px; }
   .stage.pick { cursor: crosshair; }
   .controls { flex: 1; min-width: 0; }
+  .shapes { display:grid; grid-template-columns: repeat(6, 1fr); gap:4px; }
+  .shapes button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:5px 1px; min-width: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); cursor: pointer; font-size: 10.5px; }
+  .shapes button.on { border-color: var(--accent); outline: 2px solid var(--accent); }
+  .shapes canvas { width: 22px; height: 22px; }
   .swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
   .chat { background: var(--chat); border-radius: 12px; padding: 14px; display:flex; justify-content: flex-end; position: relative; }
   .chat img { width: 170px; height: 170px; display:block; }
@@ -155,6 +159,13 @@
         </div>
       </div>
       <p class="hint hidden" data-el="stagehint"></p>
+      <h4>Forma y borde<span class="tip" tabindex="0" data-tip="La forma recorta el sticker y deja transparente lo de afuera. Con «Completo» la imagen puede no llenar la forma: usa «Llenar el cuadrado» o el zoom.">i</span></h4>
+      <div class="shapes" data-el="shapes"></div>
+      <div class="row hidden" data-el="radiusRow"><span class="hint">Redondeo</span><input type="range" min="0.04" max="0.5" step="0.01" value="0.18" data-look="radius"></div>
+      <label class="field"><span>Borde<span class="tip" tabindex="0" data-tip="Alrededor de la forma: un marco que sigue la forma elegida. Siguiendo la figura: el contorno clásico de sticker, que rodea lo que queda visible (ideal con «Quitar fondo»).">i</span></span>
+        <select data-look="borderMode"><option value="">Sin borde</option><option value="shape">Alrededor de la forma</option><option value="figure">Siguiendo la figura</option></select>
+      </label>
+      <div class="row hidden" data-el="borderRow"><span class="hint">Color</span><input type="color" value="#ffffff" data-look="borderColor"><span class="hint">Grosor</span><input type="range" min="0.01" max="0.06" step="0.005" value="0.03" data-look="borderWidth"></div>
       <h4>Texto<span class="tip" tabindex="0" data-tip="Texto estilo meme. Se pasa a mayúsculas y se achica solo si no cabe.">i</span></h4>
       <div class="grid">
         <label>Arriba<input type="text" data-look="top" maxlength="80" placeholder="(opcional)"></label>
@@ -327,7 +338,7 @@
       st.videoAudio = decoded;
       vtl.setSource({ duration: dur, peaks: decoded ? S.peaks(decoded.samples, 200) : null });
       vtl.setRange(0, fullRange ? dur : Math.min(dur, 5));
-      st.look = { ...S.defaultLook(), ...pickLookText() };
+      st.look = { ...S.defaultLook(), ...pickLookText(), ...pickShape() };
       syncLookInputs();
       refresh();
       if (!decoded) setError("Ese video no tiene sonido. Usa la pestaña «Imagen o GIF + audio» para ponerle uno.");
@@ -397,7 +408,7 @@
       el("ianim").textContent = anim ? `Animación de ${fmt(st.imageInfo.duration)} s.` : "Imagen fija: el sticker dura lo que el audio.";
       show(el("ianim"), !!st.imageInfo);
       show(el("extendRow"), !!anim);
-      st.look = { ...S.defaultLook(), ...pickLookText() };
+      st.look = { ...S.defaultLook(), ...pickLookText(), ...pickShape() };
       syncLookInputs();
       refresh();
     });
@@ -421,12 +432,44 @@
         S.drawFrame(sctx, src.img, src.w, src.h, 512, st.look);
       });
     }
+    const SHAPE_NAMES = { square: "Cuadrado", rounded: "Redondeado", circle: "Círculo", heart: "Corazón", star: "Estrella", bubble: "Burbuja" };
+    for (const sh of S.SHAPES) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.shape = sh;
+      const ic = document.createElement("canvas");
+      ic.width = ic.height = 44;
+      const ictx = ic.getContext("2d");
+      ictx.fillStyle = "#8696a0";
+      ictx.fill(S.shapePath(sh, 4, 4, 36, 0.22));
+      b.append(ic, SHAPE_NAMES[sh]);
+      b.addEventListener("click", () => {
+        st.look.shape = sh;
+        // Con una forma, la imagen suele verse mejor llenando el cuadrado.
+        if (sh !== "square" && st.look.fit === "contain") { st.look.fit = "cover"; st.look.panX = st.look.panY = 0; }
+        syncLookInputs();
+        drawStage();
+      });
+      el("shapes").append(b);
+    }
+    function pickBorder() {
+      const mode = lk("borderMode").value;
+      return mode ? { mode, color: lk("borderColor").value, width: +lk("borderWidth").value } : null;
+    }
+    function pickShape() { return { shape: st.look.shape, radius: st.look.radius, border: st.look.border }; }
+    lk("radius").addEventListener("input", () => { st.look.radius = +lk("radius").value; drawStage(); });
+    for (const k of ["borderMode", "borderColor", "borderWidth"]) lk(k).addEventListener("input", () => { st.look.border = pickBorder(); syncLookInputs(); drawStage(); });
     function pickLookText() { return { top: lk("top").value, bottom: lk("bottom").value, textColor: lk("textColor").value, textSize: +lk("textSize").value }; }
     function syncLookInputs() {
       lk("fit").value = st.look.fit;
       lk("zoom").value = st.look.zoom;
       lk("keyOn").checked = !!st.look.key;
       show(el("keyBox"), !!st.look.key);
+      el("shapes").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.shape === (st.look.shape || "square")));
+      show(el("radiusRow"), st.look.shape === "rounded");
+      lk("radius").value = st.look.radius;
+      lk("borderMode").value = st.look.border ? st.look.border.mode : "";
+      show(el("borderRow"), !!st.look.border);
     }
     lk("fit").addEventListener("change", () => { st.look.fit = lk("fit").value; st.look.panX = st.look.panY = 0; drawStage(); });
     lk("zoom").addEventListener("input", () => { st.look.zoom = +lk("zoom").value; drawStage(); });
@@ -439,7 +482,7 @@
         const src = previewSource();
         if (src) {
           const c = new OffscreenCanvas(512, 512).getContext("2d", { willReadFrequently: true });
-          S.drawFrame(c, src.img, src.w, src.h, 512, { ...st.look, key: null, top: "", bottom: "" });
+          S.drawFrame(c, src.img, src.w, src.h, 512, { ...st.look, key: null, shape: "square", border: null, top: "", bottom: "" });
           const p = c.getImageData(6, 6, 1, 1).data;
           if (p[3] > 0) Object.assign(st.look.key, { r: p[0], g: p[1], b: p[2] });
         }
